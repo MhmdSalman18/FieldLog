@@ -8,7 +8,7 @@ FieldLog is an offline-first Android app built for the ID8NXT **"Works without s
    - Displays today's local date, total visits logged today, and total pending visits across all dates.
    - Lists today's visits newest first using local midnight boundaries (DST-safe).
    - Each card shows shop name, color-coded outcome pill, optional note, visit time, and an accessible **Pending sync** or **Synced** badge (icon + color + text).
-   - Shows a live WorkManager sync status banner with a **Retry sync** action whenever visits are pending.
+   - Shows a pinned top bar with a live cloud sync status pill (`Synced`, `Syncing…`, `Pending · N`, or `Failed · N`) and a **Retry sync** icon button whenever visits are pending.
    - Includes a persistent **Simulate sync failure** toggle (clearly labeled as a local fake service demo) and a friendly empty state with a pinned **Log visit** button.
 
 2. **Log visit**
@@ -108,14 +108,14 @@ adb shell am instrument -w com.fieldlog.app.test/androidx.test.runner.AndroidJUn
 1. **Offline save + restart survival**
    - Turn on Airplane Mode (or disable Wi-Fi and mobile data).
    - Tap **Log visit**, enter a shop name, pick an outcome, add a note, and tap **Save visit**.
-   - Confirm the visit appears immediately as **Pending sync** with the banner *"Waiting for connection to sync."*
+   - Confirm the visit appears immediately as **Pending sync** and the top bar shows the amber cloud-off **Pending · 1** pill with the retry sync icon button.
    - Force-stop or swipe away the app and reopen it; confirm the visit is still there.
 2. **Automatic sync on reconnect**
-   - Restore connectivity. WorkManager automatically runs `VisitSyncWorker`, and the badge updates to **Synced** (*"All visits synced. Safe on this device."*).
+   - Restore connectivity. WorkManager automatically runs `VisitSyncWorker`, and the badge updates to **Synced** (green cloud-check pill in the top bar).
 3. **Deterministic failure and recovery**
    - Turn on **Simulate sync failure** (persisted in `SharedPreferences` across restarts).
-   - Log a new visit while connected. The fake sync service throws `IOException("Simulated service failure")`; the visit remains **Pending sync**, and the banner switches to *"Last sync attempt failed. Will retry automatically."*
-   - Turn **Simulate sync failure** off (or tap **Retry sync** after turning it off). `retryNow()` replaces the sleeping backoff job and the visit immediately updates to **Synced**.
+   - Log a new visit while connected. The fake sync service throws `IOException("Simulated service failure")`; the visit remains **Pending sync**, and the top bar shows the red cloud-off **Failed · 1** pill with the retry sync icon button.
+   - Turn **Simulate sync failure** off (or tap the retry sync icon button in the top bar after turning it off). `retryNow()` replaces the sleeping backoff job and the visit immediately updates to **Synced**.
 
 ## Verification performed
 

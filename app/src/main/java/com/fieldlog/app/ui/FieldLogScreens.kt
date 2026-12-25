@@ -7,8 +7,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -16,16 +17,20 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -82,23 +87,23 @@ private fun TodayScreen(vm: FieldLogViewModel) {
     val retrying by vm.retrying.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize()) {
+        TodayTopBar(
+            pendingCount = state.pendingCount,
+            syncState = state.syncState,
+            retrying = retrying,
+            onRetry = vm::retrySync,
+        )
+
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        "FIELDLOG",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         "Today's visits",
                         style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
@@ -114,113 +119,45 @@ private fun TodayScreen(vm: FieldLogViewModel) {
                     SummaryCard(
                         label = "Visits today",
                         value = state.visits.size,
-                        highlighted = true,
+                        style = SummaryCardStyle.HERO,
                         modifier = Modifier.weight(1f),
                     )
                     SummaryCard(
                         label = "Pending · all dates",
                         value = state.pendingCount,
-                        highlighted = false,
+                        style = when {
+                            state.pendingCount > 0 && state.syncState == SyncUiState.RETRYING -> SummaryCardStyle.FAILED
+                            state.pendingCount > 0 -> SummaryCardStyle.PENDING
+                            else -> SummaryCardStyle.NEUTRAL
+                        },
                         modifier = Modifier.weight(1f),
                     )
                 }
             }
 
-            if (state.pendingCount > 0) {
-                item {
-                    PendingSyncBanner(
-                        syncState = state.syncState,
-                        pendingCount = state.pendingCount,
-                        retrying = retrying,
-                        onRetry = vm::retrySync,
-                    )
-                }
-            } else if (!state.loading && state.visits.isNotEmpty()) {
-                item {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(vertical = 2.dp),
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_check_circle),
-                            contentDescription = null,
-                            tint = FieldStatusColors.syncedFg,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            "All visits synced. Safe on this device.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = FieldStatusColors.syncedFg,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                }
-            }
-
             item {
-                OutlinedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
-                ) {
-                    Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                        Text(
-                            "LOCAL SYNC DEMO",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .toggleable(
-                                    value = demoFailure,
-                                    role = Role.Switch,
-                                    onValueChange = vm::setDemoFailure,
-                                )
-                                .padding(vertical = 6.dp),
-                        ) {
-                            Text(
-                                "Simulate sync failure",
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Switch(
-                                checked = demoFailure,
-                                onCheckedChange = null,
-                            )
-                        }
-                        Text(
-                            if (demoFailure) {
-                                "Uploads will fail safely and stay pending. Turn off to recover."
-                            } else {
-                                "Uses a local fake sync service. No data leaves this device."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+                DemoControlCard(
+                    demoFailure = demoFailure,
+                    onToggle = vm::setDemoFailure,
+                )
             }
 
             when {
                 state.loading -> item {
-                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                    Box(Modifier.fillMaxWidth().padding(36.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     }
                 }
                 state.error != null -> item {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
                     ) {
                         Text(
                             state.error!!,
                             color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(16.dp),
                         )
                     }
@@ -230,12 +167,22 @@ private fun TodayScreen(vm: FieldLogViewModel) {
                 }
                 else -> {
                     item {
-                        Text(
-                            "Newest first",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "Visit log",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
+                            )
+                            Text(
+                                "Newest first",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     items(state.visits, key = { it.id }) { visit ->
                         VisitCard(visit)
@@ -248,7 +195,7 @@ private fun TodayScreen(vm: FieldLogViewModel) {
 
         Surface(
             color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 4.dp,
+            shadowElevation = 6.dp,
         ) {
             Column {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -256,9 +203,13 @@ private fun TodayScreen(vm: FieldLogViewModel) {
                     onClick = vm::openForm,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 12.dp)
-                        .heightIn(min = 52.dp),
-                    shape = RoundedCornerShape(14.dp),
+                        .padding(horizontal = 20.dp, vertical = 14.dp)
+                        .heightIn(min = 54.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_add),
@@ -266,108 +217,261 @@ private fun TodayScreen(vm: FieldLogViewModel) {
                         modifier = Modifier.size(20.dp),
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("Log visit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Log visit", style = MaterialTheme.typography.titleMedium)
                 }
             }
         }
     }
 }
+
+@Composable
+private fun TodayTopBar(
+    pendingCount: Int,
+    syncState: SyncUiState,
+    retrying: Boolean,
+    onRetry: () -> Unit,
+) {
+    val pillStyle = when {
+        pendingCount > 0 && syncState == SyncUiState.RUNNING -> TopBarSyncStyle(
+            iconRes = null,
+            label = "Syncing…",
+            bg = MaterialTheme.colorScheme.primaryContainer,
+            fg = MaterialTheme.colorScheme.onPrimaryContainer,
+            border = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
+            description = "Syncing $pendingCount pending visits",
+        )
+        pendingCount > 0 && syncState == SyncUiState.RETRYING -> TopBarSyncStyle(
+            iconRes = R.drawable.ic_cloud_off,
+            label = "Failed · $pendingCount",
+            bg = FieldStatusColors.failedBg,
+            fg = FieldStatusColors.failedFg,
+            border = FieldStatusColors.failedBorder,
+            description = "Last sync failed. $pendingCount pending.",
+        )
+        pendingCount > 0 -> TopBarSyncStyle(
+            iconRes = R.drawable.ic_cloud_off,
+            label = "Pending · $pendingCount",
+            bg = FieldStatusColors.pendingBg,
+            fg = FieldStatusColors.pendingFg,
+            border = FieldStatusColors.pendingBorder,
+            description = "$pendingCount visits waiting to sync.",
+        )
+        else -> TopBarSyncStyle(
+            iconRes = R.drawable.ic_cloud_done,
+            label = "Synced",
+            bg = FieldStatusColors.syncedBg,
+            fg = FieldStatusColors.syncedFg,
+            border = FieldStatusColors.syncedBorder,
+            description = "All visits synced",
+        )
+    }
+
+    val isRunning = pendingCount > 0 && syncState == SyncUiState.RUNNING
+    val canRetry = pendingCount > 0 && !retrying && !isRunning
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_store),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            Text(
+                "FieldLog",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Surface(
+                color = pillStyle.bg,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, pillStyle.border),
+                modifier = Modifier.semantics { contentDescription = pillStyle.description },
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (pillStyle.iconRes == null) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(13.dp),
+                            strokeWidth = 2.dp,
+                            color = pillStyle.fg,
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(pillStyle.iconRes),
+                            contentDescription = null,
+                            tint = pillStyle.fg,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                    Text(
+                        pillStyle.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = pillStyle.fg,
+                    )
+                }
+            }
+
+            if (pendingCount > 0) {
+                FilledTonalIconButton(
+                    onClick = onRetry,
+                    enabled = canRetry,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    modifier = Modifier
+                        .size(38.dp)
+                        .semantics {
+                            contentDescription = if (isRunning || retrying) "Retrying sync" else "Retry sync"
+                        },
+                ) {
+                    if (retrying || isRunning) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_sync),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            } else {
+                Spacer(Modifier.width(8.dp))
+            }
+        }
+    }
+}
+
+private data class TopBarSyncStyle(
+    val iconRes: Int?,
+    val label: String,
+    val bg: Color,
+    val fg: Color,
+    val border: Color,
+    val description: String,
+)
+
+private enum class SummaryCardStyle { HERO, NEUTRAL, PENDING, FAILED }
 
 @Composable
 private fun SummaryCard(
     label: String,
     value: Int,
-    highlighted: Boolean,
+    style: SummaryCardStyle,
     modifier: Modifier = Modifier,
 ) {
-    val bg = when {
-        highlighted -> MaterialTheme.colorScheme.primaryContainer
-        value > 0 -> FieldStatusColors.pendingBg
-        else -> MaterialTheme.colorScheme.surface
+    val (bg, fg, border) = when (style) {
+        SummaryCardStyle.HERO -> Triple(MaterialTheme.colorScheme.primary, Color.White, null)
+        SummaryCardStyle.PENDING -> Triple(FieldStatusColors.pendingBg, FieldStatusColors.pendingFg, FieldStatusColors.pendingBorder)
+        SummaryCardStyle.FAILED -> Triple(FieldStatusColors.failedBg, FieldStatusColors.failedFg, FieldStatusColors.failedBorder)
+        SummaryCardStyle.NEUTRAL -> Triple(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.outlineVariant)
     }
-    val fg = when {
-        highlighted -> MaterialTheme.colorScheme.onPrimaryContainer
-        value > 0 -> FieldStatusColors.pendingFg
-        else -> MaterialTheme.colorScheme.onSurface
-    }
+
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        border = if (!highlighted && value == 0) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
+        shape = RoundedCornerShape(18.dp),
+        border = border?.let { BorderStroke(1.dp, it) },
         colors = CardDefaults.cardColors(containerColor = bg, contentColor = fg),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(value.toString(), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-            Text(label, style = MaterialTheme.typography.labelMedium)
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                value.toString(),
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = fg.copy(alpha = if (style == SummaryCardStyle.HERO) 0.88f else 0.9f),
+            )
         }
     }
 }
 
 @Composable
-private fun PendingSyncBanner(
-    syncState: SyncUiState,
-    pendingCount: Int,
-    retrying: Boolean,
-    onRetry: () -> Unit,
+private fun DemoControlCard(
+    demoFailure: Boolean,
+    onToggle: (Boolean) -> Unit,
 ) {
-    val isRunning = syncState == SyncUiState.RUNNING
-    val statusText = when (syncState) {
-        SyncUiState.RUNNING -> "Syncing pending visits…"
-        SyncUiState.RETRYING -> "Last sync attempt failed. Will retry automatically."
-        SyncUiState.WAITING -> "Waiting for connection to sync."
-        SyncUiState.IDLE -> if (pendingCount == 1) "1 visit waiting to sync." else "$pendingCount visits waiting to sync."
-    }
-
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = FieldStatusColors.pendingBg),
-        border = BorderStroke(1.dp, FieldStatusColors.pendingFg.copy(alpha = 0.2f)),
+        shape = RoundedCornerShape(16.dp),
+        color = FieldStatusColors.utilitySurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = demoFailure,
+                    role = Role.Switch,
+                    onValueChange = onToggle,
+                )
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    statusText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = FieldStatusColors.pendingFg,
+                    "LOCAL SYNC DEMO",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    "Saved safely on your device.",
+                    "Simulate sync failure",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    if (demoFailure) {
+                        "Uploads fail safely and stay pending."
+                    } else {
+                        "Local fake endpoint · no network upload."
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = FieldStatusColors.pendingFg.copy(alpha = 0.85f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            OutlinedButton(
-                onClick = onRetry,
-                enabled = !retrying && !isRunning,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, FieldStatusColors.pendingFg),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = FieldStatusColors.pendingFg),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            ) {
-                if (retrying || isRunning) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(14.dp),
-                        strokeWidth = 2.dp,
-                        color = FieldStatusColors.pendingFg,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (isRunning) "Syncing" else "Retrying", style = MaterialTheme.typography.labelLarge)
-                } else {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_sync),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text("Retry sync", style = MaterialTheme.typography.labelLarge)
-                }
-            }
+            Switch(
+                checked = demoFailure,
+                onCheckedChange = null,
+            )
         }
     }
 }
@@ -376,32 +480,36 @@ private fun PendingSyncBanner(
 private fun EmptyVisitsCard() {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(28.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),
+                    .size(56.dp)
+                    .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_store),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(26.dp),
+                    modifier = Modifier.size(28.dp),
                 )
             }
             Spacer(Modifier.height(2.dp))
-            Text("Ready for your first stop?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             Text(
-                "Tap Log visit below to record a shop stop. Everything is saved on this device first, even without a signal.",
+                "Ready for your first stop?",
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                "Tap Log visit below to record a shop visit. Everything is saved on this device first — even with no signal.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -418,99 +526,163 @@ private fun VisitCard(visit: VisitEntity) {
             .format(visitTimeFormatter)
     }
     val synced = visit.syncStatus == SyncStatus.SYNCED
+    val outcomeStyle = outcomeVisuals(visit.outcome)
+    val initial = remember(visit.shopName) {
+        visit.shopName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(outcomeStyle.bg, RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        initial,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = outcomeStyle.fg,
+                    )
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        visit.shopName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        formattedTime,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            if (visit.note.isNotBlank()) {
                 Text(
-                    visit.shopName,
-                    modifier = Modifier.weight(1f).padding(end = 12.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    formattedTime,
-                    style = MaterialTheme.typography.labelMedium,
+                    visit.note,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    "No note added",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontStyle = FontStyle.Italic,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
                 )
             }
 
-            OutcomeBadge(visit.outcome)
-
-            Text(
-                visit.note.ifBlank { "No note added" },
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (visit.note.isBlank()) {
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
+                OutcomeBadge(visit.outcome)
                 SyncStatusBadge(synced = synced)
             }
         }
     }
 }
 
+private data class OutcomeVisual(val bg: Color, val fg: Color, val dot: Color)
+
+private fun outcomeVisuals(outcome: String): OutcomeVisual = when (outcome) {
+    "Successful" -> OutcomeVisual(
+        FieldStatusColors.syncedBg,
+        FieldStatusColors.syncedFg,
+        FieldStatusColors.syncedDot,
+    )
+    "Follow-up required" -> OutcomeVisual(
+        FieldStatusColors.pendingBg,
+        FieldStatusColors.pendingFg,
+        FieldStatusColors.pendingDot,
+    )
+    "Unsuccessful" -> OutcomeVisual(
+        FieldStatusColors.failedBg,
+        FieldStatusColors.failedFg,
+        FieldStatusColors.failedDot,
+    )
+    else -> OutcomeVisual(
+        Color(0xFFE6EEED),
+        Color(0xFF4D6260),
+        Color(0xFF7B908D),
+    )
+}
+
 @Composable
 private fun OutcomeBadge(outcome: String) {
-    val (bg, fg) = when (outcome) {
-        "Successful" -> FieldStatusColors.successfulBg to FieldStatusColors.successfulFg
-        "Follow-up required" -> FieldStatusColors.followUpBg to FieldStatusColors.followUpFg
-        "Unsuccessful" -> FieldStatusColors.unsuccessfulBg to FieldStatusColors.unsuccessfulFg
-        else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Text(
-        outcome,
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.Medium,
-        color = fg,
+    val visuals = outcomeVisuals(outcome)
+    Row(
         modifier = Modifier
-            .background(bg, RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-    )
+            .background(visuals.bg, RoundedCornerShape(20.dp))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(visuals.dot),
+        )
+        Text(
+            outcome,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = visuals.fg,
+        )
+    }
 }
 
 @Composable
 private fun SyncStatusBadge(synced: Boolean) {
     val bg = if (synced) FieldStatusColors.syncedBg else FieldStatusColors.pendingBg
     val fg = if (synced) FieldStatusColors.syncedFg else FieldStatusColors.pendingFg
+    val border = if (synced) FieldStatusColors.syncedBorder else FieldStatusColors.pendingBorder
     val label = if (synced) "Synced" else "Pending sync"
     val iconRes = if (synced) R.drawable.ic_check_circle else R.drawable.ic_clock
 
-    Row(
-        modifier = Modifier
-            .background(bg, RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp, vertical = 5.dp)
-            .semantics { contentDescription = "Sync status: $label" },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    Surface(
+        color = bg,
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, border),
+        modifier = Modifier.semantics { contentDescription = "Sync status: $label" },
     ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = null,
-            tint = fg,
-            modifier = Modifier.size(14.dp),
-        )
-        Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = fg)
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = fg,
+            )
+        }
     }
 }
 
@@ -525,158 +697,230 @@ private fun LogVisitScreen(vm: FieldLogViewModel) {
     var expanded by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     val shopHasError = error != null && shop.isBlank()
+    val selectedVisual = outcomeVisuals(outcome)
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        TextButton(
-            onClick = vm::closeForm,
-            enabled = !saving,
-            contentPadding = PaddingValues(0.dp),
+    Column(Modifier.fillMaxSize()) {
+        // Pinned top bar so back navigation is always accessible even when the keyboard is open.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("‹  Today's visits", style = MaterialTheme.typography.labelLarge)
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                "Log a visit",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                "Capture the details while they're fresh.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        OutlinedTextField(
-            value = shop,
-            onValueChange = vm::setShop,
-            label = { Text("Shop name *") },
-            placeholder = { Text("e.g. Green Valley Stores") },
-            supportingText = if (shopHasError) {
-                { Text(error ?: "Enter the shop name.") }
-            } else {
-                { Text("Required") }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            enabled = !saving,
-            isError = shopHasError,
-            shape = RoundedCornerShape(12.dp),
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Words,
-                imeAction = ImeAction.Next,
-            ),
-            keyboardActions = KeyboardActions(
-                onNext = { focus.moveFocus(FocusDirection.Down) },
-            ),
-        )
-
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { if (!saving) expanded = it },
-        ) {
-            OutlinedTextField(
-                value = outcome,
-                onValueChange = {},
-                readOnly = true,
+            TextButton(
+                onClick = vm::closeForm,
                 enabled = !saving,
-                label = { Text("Outcome") },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .menuAnchor(MenuAnchorType.PrimaryNotEditable),
-            )
-            ExposedDropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
             ) {
-                Outcomes.all.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(option) },
-                        onClick = {
-                            vm.setOutcome(option)
-                            expanded = false
+                Text("‹  Today's visits", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "Log a visit",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    "Record shop details now. They stay safe on this device.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    OutlinedTextField(
+                        value = shop,
+                        onValueChange = vm::setShop,
+                        label = { Text("Shop name *") },
+                        placeholder = { Text("e.g. Green Valley Stores") },
+                        supportingText = if (shopHasError) {
+                            { Text(error ?: "Enter the shop name.") }
+                        } else {
+                            { Text("Required") }
                         },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        enabled = !saving,
+                        isError = shopHasError,
+                        shape = RoundedCornerShape(14.dp),
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Words,
+                            imeAction = ImeAction.Next,
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onNext = { focus.moveFocus(FocusDirection.Down) },
+                        ),
+                    )
+
+                    ExposedDropdownMenuBox(
+                        expanded = expanded,
+                        onExpandedChange = { if (!saving) expanded = it },
+                    ) {
+                        OutlinedTextField(
+                            value = outcome,
+                            onValueChange = {},
+                            readOnly = true,
+                            enabled = !saving,
+                            label = { Text("Outcome") },
+                            leadingIcon = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(selectedVisual.dot),
+                                )
+                            },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = expanded,
+                            onDismissRequest = { expanded = false },
+                            containerColor = MaterialTheme.colorScheme.surface,
+                        ) {
+                            Outcomes.all.forEach { option ->
+                                val itemVisual = outcomeVisuals(option)
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(9.dp)
+                                                    .clip(CircleShape)
+                                                    .background(itemVisual.dot),
+                                            )
+                                            Text(
+                                                option,
+                                                fontWeight = if (option == outcome) FontWeight.SemiBold else FontWeight.Normal,
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        vm.setOutcome(option)
+                                        expanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = note,
+                        onValueChange = vm::setNote,
+                        label = { Text("Note (optional)") },
+                        placeholder = { Text("Stock levels, owner feedback, next visit time…") },
+                        minLines = 4,
+                        maxLines = 8,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !saving,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = ImeAction.Default,
+                        ),
+                    )
+                }
+            }
+
+            if (error != null && !shopHasError) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+                ) {
+                    Text(
+                        error!!,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = FieldStatusColors.subtleInfoBg,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_clock),
+                        contentDescription = null,
+                        tint = FieldStatusColors.subtleInfoFg,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        "Saved to this phone first. Sync runs automatically once you have signal.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FieldStatusColors.subtleInfoFg,
                     )
                 }
             }
         }
 
-        OutlinedTextField(
-            value = note,
-            onValueChange = vm::setNote,
-            label = { Text("Note (optional)") },
-            placeholder = { Text("What should you remember about this visit?") },
-            minLines = 4,
-            maxLines = 8,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !saving,
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Sentences,
-                imeAction = ImeAction.Default,
-            ),
-        )
-
-        if (error != null && !shopHasError) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-            ) {
-                Text(
-                    error!!,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(14.dp),
-                )
-            }
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // Pinned Save CTA so it stays reachable right above the keyboard on smaller screens.
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 6.dp,
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_clock),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                "Saved to this phone first. Sync runs automatically when connected.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        Button(
-            onClick = {
-                focus.clearFocus()
-                vm.save()
-            },
-            enabled = !saving,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-            shape = RoundedCornerShape(14.dp),
-        ) {
-            if (saving) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                )
-                Spacer(Modifier.width(10.dp))
-                Text("Saving…", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            } else {
-                Text("Save visit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Column {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Button(
+                    onClick = {
+                        focus.clearFocus()
+                        vm.save()
+                    },
+                    enabled = !saving,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 14.dp)
+                        .heightIn(min = 54.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                ) {
+                    if (saving) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text("Saving…", style = MaterialTheme.typography.titleMedium)
+                    } else {
+                        Text("Save visit", style = MaterialTheme.typography.titleMedium)
+                    }
+                }
             }
         }
     }
