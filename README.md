@@ -32,7 +32,8 @@ Small single-module MVVM app with manual dependency wiring (`AppContainer` in `F
 
 ```mermaid
 flowchart LR
-    UI["Compose UI (TodayScreen, LogVisitScreen)"] --> VM["FieldLogViewModel (StateFlow)"]
+    UI["Compose Screens & Components"] --> VM["ui/viewmodel/FieldLogViewModel"]
+    VM -->|"TodayUiState / LogVisitUiState"| UI
     VM --> REPO["VisitRepository"]
     REPO --> DAO["VisitDao (Room Flow)"]
     DAO --> DB[("FieldLogDatabase (SQLite)")]
@@ -112,8 +113,23 @@ app/src/main/java/com/fieldlog/app/
 │   └── SyncScheduler.kt        # WorkManager unique chain + live SyncUiState Flow
 └── ui/
     ├── Theme.kt                # Deep Harbor Teal Material 3 theme + semantic status tokens
-    ├── FieldLogViewModel.kt    # StateFlow dashboard state, form state, save/retry actions
-    └── FieldLogScreens.kt      # TodayScreen (with top-bar sync pill) and LogVisitScreen
+    ├── FieldLogApp.kt          # Scaffold, snackbar host, back handler, screen switching
+    ├── viewmodel/
+    │   └── FieldLogViewModel.kt # Exposes TodayUiState & LogVisitUiState via StateFlow
+    ├── state/
+    │   ├── TodayUiState.kt     # DayWindow, DST-safe dayWindow(), TodayUiState
+    │   └── LogVisitUiState.kt  # LogVisitUiState + derived shopHasError
+    ├── components/
+    │   ├── TodayTopBar.kt      # Pinned brand bar, cloud sync pill & tonal retry button
+    │   ├── SummaryCard.kt      # KPI summary card (hero, neutral, pending, failed)
+    │   ├── DemoControlCard.kt  # Local sync failure simulation toggle
+    │   ├── VisitCard.kt        # Monogram avatar, shop name, time, note & footer badges
+    │   ├── StatusBadges.kt     # OutcomeBadge, SyncStatusBadge & outcomeVisuals()
+    │   ├── EmptyVisitsCard.kt  # Friendly empty state card
+    │   └── BottomActionBar.kt  # Reusable pinned bottom CTA bar with loading state
+    └── screens/
+        ├── TodayScreen.kt      # Today's visits screen (stateless, takes TodayUiState)
+        └── LogVisitScreen.kt   # Log a visit form screen (stateless, takes LogVisitUiState)
 ```
 
 ### Key design choices (Room + WorkManager)

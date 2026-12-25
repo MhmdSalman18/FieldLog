@@ -1,6 +1,6 @@
 package com.fieldlog.app.data
 
-import com.fieldlog.app.ui.dayWindow
+import com.fieldlog.app.ui.state.dayWindow
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.LocalDate

@@ -11,7 +11,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.fieldlog.app.ui.FieldLogApp
 import com.fieldlog.app.ui.FieldLogTheme
-import com.fieldlog.app.ui.FieldLogViewModel
+import com.fieldlog.app.ui.viewmodel.FieldLogViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
