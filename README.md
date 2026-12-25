@@ -1,6 +1,6 @@
 # FieldLog
 
-FieldLog is an offline-first Android app built for the ID8NXT **"Works without signal"** take-home. Field agents visit shops throughout the day, log each visit even when there is no internet connection, see today's visits, and trust that nothing is lost when connectivity drops.
+FieldLog is an offline-first Android app built **"Works without signal"** take-home. Field agents visit shops throughout the day, log each visit even when there is no internet connection, see today's visits, and trust that nothing is lost when connectivity drops.
 
 ## Two screens
 
